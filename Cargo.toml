@@ -1,0 +1,13 @@
+[package]
+name = "flight"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+iced = { version = "0.14.0", default-features = false, features = ["tiny-skia", "wayland", "crisp", "thread-pool"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
