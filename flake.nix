@@ -26,17 +26,30 @@
           "rust-analyzer"
         ];
       };
+      runtimeLibs = [
+        pkgs.wayland
+        pkgs.libxkbcommon
+      ];
     in
     {
+      packages.${system}.default = pkgs.rustPlatform.buildRustPackage {
+        pname = "flight";
+        version = "0.1.0";
+        src = ./.;
+        cargoLock.lockFile = ./Cargo.lock;
+        # postFixup runs after fixup's shrink-rpath, which would drop these
+        # since nothing links them directly.
+        postFixup = ''
+          patchelf --add-rpath ${pkgs.lib.makeLibraryPath runtimeLibs} $out/bin/flight
+        '';
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           rust
         ];
         # winit dlopens these at runtime instead of linking them.
-        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
-          pkgs.wayland
-          pkgs.libxkbcommon
-        ];
+        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
       };
     };
 }
