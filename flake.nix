@@ -29,6 +29,7 @@
       runtimeLibs = [
         pkgs.wayland
         pkgs.libxkbcommon
+        pkgs.vulkan-loader
       ];
     in
     {
