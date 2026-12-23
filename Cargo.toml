@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 iced = { version = "0.14.0", default-features = false, features = ["wgpu", "wayland", "crisp", "thread-pool"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "limits"] }
 
 [profile.release]
 lto = "fat"

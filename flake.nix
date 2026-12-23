@@ -48,6 +48,7 @@
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           rust
+          pkgs.sqlite
         ];
         # winit dlopens these at runtime instead of linking them.
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
