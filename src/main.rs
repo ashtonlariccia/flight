@@ -38,6 +38,19 @@ const REFRESH: char = '\u{e145}';
 const LABEL_SIZE: f32 = 12.0;
 // Catppuccin Mocha blue.
 const BLUE: Color = color!(0x89b4fa);
+// A space's user_version is how many of these have run. Append only: never edit or reorder
+// an entry, since existing spaces have already applied it.
+const MIGRATIONS: &[&str] = &["
+    create table todos (
+        id integer primary key,
+        title text not null,
+        -- Local wall-clock time: 'YYYY-MM-DD', or 'YYYY-MM-DD HH:MM' when there's a time.
+        due text,
+        done integer not null default 0 check (done in (0, 1)),
+        note text,
+        created text not null default (datetime('now', 'localtime'))
+    ) strict;
+"];
 
 struct Flight {
     sidebar: Animation<bool>,
@@ -124,10 +137,11 @@ fn boot() -> Flight {
     // boot can't return a Result, so a space that can't be opened ends flight here.
     let dir = data_dir().join(SPACE);
     fs::create_dir_all(&dir).expect("create space directory");
-    let db = Connection::open(dir.join("flight.db")).expect("open space database");
+    let mut db = Connection::open(dir.join("flight.db")).expect("open space database");
     // Keeps each space confined to its own database: ATTACH can't open another space's file.
     db.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)
         .expect("disable ATTACH");
+    migrate(&mut db).expect("migrate space database");
     let schema = schema(&db);
     Flight {
         sidebar: Animation::new(false)
@@ -163,6 +177,25 @@ fn data_dir() -> PathBuf {
         None => PathBuf::from(env::var_os("HOME").expect("HOME is set")).join(".local/share"),
     };
     base.join("flight")
+}
+
+fn migrate(db: &mut Connection) -> rusqlite::Result<()> {
+    let tx = db.transaction()?;
+    let version = tx.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))? as usize;
+    assert!(
+        version <= MIGRATIONS.len(),
+        "space is at schema version {version}, newer than this flight knows ({})",
+        MIGRATIONS.len()
+    );
+    // Rewriting the same user_version is still a write: it would touch the file on every launch.
+    if version == MIGRATIONS.len() {
+        return Ok(());
+    }
+    for sql in &MIGRATIONS[version..] {
+        tx.execute_batch(sql)?;
+    }
+    tx.pragma_update(None, "user_version", MIGRATIONS.len() as u32)?;
+    tx.commit()
 }
 
 fn run(db: &Connection, sql: &str) -> rusqlite::Result<Output> {
